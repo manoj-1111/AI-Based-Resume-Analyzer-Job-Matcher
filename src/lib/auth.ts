@@ -122,10 +122,46 @@ export function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
+function getErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const err = error as { code?: unknown; cause?: unknown };
+  if (typeof err.code === "string") return err.code;
+  if (err.cause && typeof err.cause === "object") {
+    const cause = err.cause as { code?: unknown };
+    if (typeof cause.code === "string") return cause.code;
+  }
+  return undefined;
+}
+
 export function handleApiError(error: unknown) {
   if (error instanceof AuthError) {
     return jsonError(error.message, error.status);
   }
   console.error("API error:", error);
+
+  const message = error instanceof Error ? error.message : "";
+  const code = getErrorCode(error);
+
+  if (message.includes("DATABASE_URL is required")) {
+    return jsonError(
+      "Database is not configured. Please set DATABASE_URL (or connect a Postgres database) in Vercel Environment Variables and redeploy.",
+      503
+    );
+  }
+  if (code === "23505") {
+    return jsonError("A record with this value already exists.", 409);
+  }
+  if (code === "42P01") {
+    return jsonError(
+      "Database tables are not initialized yet. Please run database schema setup (npx drizzle-kit push) against your production database.",
+      503
+    );
+  }
+  if (code === "28P01" || code === "3D000" || code === "ECONNREFUSED" || code === "ENOTFOUND" || code === "ETIMEDOUT") {
+    return jsonError(
+      "Unable to connect to the database. Please verify your DATABASE_URL credentials and that the database is running.",
+      503
+    );
+  }
   return jsonError("Internal server error", 500);
 }
