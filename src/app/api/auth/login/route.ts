@@ -1,8 +1,10 @@
 import { NextRequest } from "next/server";
 import { db } from "@/db";
+import { ensureSchema } from "@/db/ensure-schema";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { verifyPassword, signToken, setSessionCookie, handleApiError } from "@/lib/auth";
+import { ensureSeedData } from "@/lib/seed";
 import { z } from "zod";
 
 const schema = z.object({
@@ -19,6 +21,10 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedEmail = parsed.data.email.toLowerCase().trim();
+    await ensureSchema();
+    if (normalizedEmail === "admin@resumeai.com") {
+      await ensureSeedData();
+    }
     const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
     if (!user) {
       return Response.json({ error: "Invalid email or password." }, { status: 401 });
