@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/db";
+import { ensureSchema } from "@/db/ensure-schema";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { hashPassword, signToken, setSessionCookie, handleApiError } from "@/lib/auth";
@@ -22,6 +23,8 @@ export async function POST(req: NextRequest) {
 
     const { name, email, password } = parsed.data;
     const normalizedEmail = email.toLowerCase().trim();
+
+    await ensureSchema();
 
     const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, normalizedEmail)).limit(1);
     if (existing) {
